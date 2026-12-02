@@ -1,152 +1,99 @@
-# MySQL Setup and Start Guide for Windows
+# MySQL Setup for ReSense (Windows)
 
-## Current Status
-✗ MySQL server is not running on your system
+This document describes the current development database configuration. It replaces older notes that incorrectly described MySQL as stopped, recommended SQLite as the active database, or used a different port.
 
-## Solution 1: Start MySQL Service (If Already Installed)
+## Current application configuration
 
-### Option A: Using Windows Services GUI
-1. Press `Win + R` to open Run dialog
-2. Type `services.msc` and press Enter
-3. Look for "MySQL" or "MySQL80" service
-4. Right-click on it and select "Start"
-5. Set it to "Automatic" startup if you want it to start on boot
+The checked-in `textutils/settings.py` currently configures:
 
-### Option B: Using Command Line (Run as Administrator)
+| Setting | Current value |
+|---|---|
+| Django database engine | MySQL |
+| Database name | `autism` |
+| Host | `127.0.0.1` |
+| Port | `3307` |
+| Username | `root` |
+| Password | Locally configured in `textutils/settings.py` |
+
+These are development settings, not production recommendations. Update them to match your local MySQL installation. Do not commit real passwords or production secrets.
+
+## 1. Start and verify MySQL
+
+Use Windows Services (`services.msc`) to locate and start the installed MySQL service. The service may be named `MySQL80` or something installation-specific.
+
+PowerShell checks:
+
 ```powershell
-# Start MySQL service
-net start MySQL
-
-# Or if you have MySQL80
-net start MySQL80
-
-# Check service status
-sc query MySQL
+Get-Service *mysql*
+Test-NetConnection -ComputerName 127.0.0.1 -Port 3307
 ```
 
-### Option C: Using PowerShell (Run as Administrator)
-```powershell
-# Start MySQL service
-Start-Service MySQL
+The port check must match the port configured in Django. If your MySQL server listens on 3306, update the Django database port or configure the server consistently.
 
-# Or
-Start-Service MySQL80
+## 2. Create the database
 
-# Check if running
-Get-Service MySQL*
+Connect with MySQL Workbench or the MySQL command-line client, then run:
+
+```sql
+CREATE DATABASE autism CHARACTER SET utf8mb4;
 ```
 
-## Solution 2: Install MySQL (If Not Installed)
+Use the database name configured in `textutils/settings.py`.
 
-### Option A: MySQL Installer (Recommended)
-1. Download MySQL Installer from: https://dev.mysql.com/downloads/installer/
-2. Choose "mysql-installer-community" (Windows x86, 32-bit)
-3. Run the installer
-4. Select "Developer Default" or "Server only"
-5. During installation:
-   - Set root password (or leave blank)
-   - Configure to run as Windows Service
-   - Set to start automatically
+## 3. Configure Django connection details
 
-### Option B: XAMPP (Easiest for Development)
-1. Download XAMPP from: https://www.apachefriends.org/
-2. Install XAMPP
-3. Open XAMPP Control Panel
-4. Click "Start" button next to MySQL
-5. Default credentials: root / (no password)
+Edit the `DATABASES['default']` section in `textutils/settings.py` to match your local MySQL host, port, database, user, and password. Keep credentials private. The current repository settings are local development configuration and should be reviewed before any deployment.
 
-### Option C: MySQL Workbench + Server
-1. Download from: https://dev.mysql.com/downloads/mysql/
-2. Install MySQL Community Server
-3. Install MySQL Workbench (GUI tool)
-4. Configure and start the server
+## 4. Apply Django migrations
 
-## Solution 3: Use SQLite Instead (No Installation Required)
+From the activated project virtual environment:
 
-### Quick Switch to SQLite
-1. Edit `textutils/settings.py`
-2. Replace the DATABASES section with:
-
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-```
-
-3. Run migrations:
 ```powershell
 python manage.py migrate
+python manage.py showmigrations
 ```
 
-4. SQLite will work immediately without any server!
+The project migrations include Django-managed questionnaire and video assessment models. The current application also contains legacy raw-SQL paths that refer to `users` and `vfiles`. Django migrations alone must not be assumed to create every legacy table.
 
-**Note:** If using SQLite, you'll need to modify some raw SQL queries in `views.py` 
-to use Django ORM instead, but the project will run.
+Before using those legacy paths, inspect the SQL statements in `textutils/views.py` and ensure the corresponding tables and columns exist in your local database. Preserve existing data and back up the database before any schema changes.
 
-## After MySQL is Running
+## 5. Verify the Django connection
 
-### Step 1: Test the connection
 ```powershell
-python test_mysql.py
+python manage.py check
+python manage.py migrate --check
 ```
 
-### Step 2: Run Django migrations
-```powershell
-python manage.py migrate
-```
-
-### Step 3: Start the development server
-```powershell
-python manage.py runserver
-```
+The project also contains `test_mysql.py`, but inspect its connection parameters before running it; standalone diagnostic scripts may have their own database configuration.
 
 ## Troubleshooting
 
-### Can't find MySQL service
-- MySQL might not be installed
-- Check in Services: Look for any service with "MySQL" in the name
-- Check XAMPP if you installed it
+### Cannot connect to MySQL
 
-### Access Denied Error
-- Update the password in `textutils/settings.py`
-- Check MySQL root password
+- Confirm the Windows MySQL service is running.
+- Confirm the port with `Test-NetConnection`.
+- Confirm the host, port, database, username, and password in Django settings.
+- Check that the `autism` database exists.
 
-### Port 3306 Already in Use
-- Another application is using MySQL's port
-- Check with: `netstat -ano | findstr :3306`
-- Change port in MySQL configuration
+### Access denied
 
-## Quick Test Commands
+- Verify the MySQL account and password.
+- Ensure the account has the required permissions on the `autism` database.
+- Do not solve this by committing credentials to Git.
 
-### Check if MySQL port is open:
-```powershell
-Test-NetConnection -ComputerName localhost -Port 3306
-```
+### Missing table errors
 
-### Check if MySQL process is running:
-```powershell
-Get-Process | Where-Object {$_.ProcessName -like "*mysql*"}
-```
+- Run `python manage.py showmigrations` and `python manage.py migrate`.
+- Identify whether the missing table is Django-managed or a legacy raw-SQL table.
+- Do not create guessed columns or alter existing tables without checking the SQL and current database schema first.
 
-### Alternative: Use MySQL Command Line
-```powershell
-# If MySQL is installed, try:
-mysql -u root -p
+## Database safety
 
-# Then create the database:
-CREATE DATABASE autism;
-```
+- Back up the database before schema changes.
+- Do not commit database dumps containing user or participant information.
+- Do not upload personal data or research participant records to public repositories.
+- Use a dedicated, least-privilege database account for deployment.
 
-## Recommendation for Quick Start
+For the complete application startup procedure, see [QUICKSTART.md](QUICKSTART.md).
 
-**For development purposes, I recommend using SQLite** (Solution 3) as it:
-- Requires no installation
-- No server to manage
-- Works immediately
-- Perfect for testing and development
-- Can switch to MySQL later for production
-
-Would you like me to help you switch to SQLite so you can start the project right away?
+_Last updated: 2 December 2026._
