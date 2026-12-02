@@ -1,188 +1,97 @@
-# Quick Start Guide - Autism Detection Project
+# ReSense Quick Start (Windows)
 
-## Option 1: Automated Setup (Recommended)
+This guide starts the current Django development application. For full context, see [README.md](README.md). For MySQL-specific preparation, see [MYSQL_SETUP.md](MYSQL_SETUP.md).
 
-### Using PowerShell Script
+> ReSense is an AI-assisted autism screening and behavioral assessment system. It provides preliminary screening support and does not replace professional clinical assessment or diagnosis.
+
+## 1. Prerequisites
+
+The development environment recorded for this project is Windows, Python 3.9.4, Django 2.2.8, MySQL 8.0.x, TensorFlow 2.6.2, and OpenCV 4.5.5. Use the pinned dependencies in `requirements.txt`; do not upgrade packages casually because this is a legacy-compatible environment.
+
+## 2. Clone and create the virtual environment
+
 ```powershell
-# Run the automated setup script
-.\setup.ps1
+git clone https://github.com/Praveen-dev970/ReSense.git
+cd ReSense
 
-# Then follow the manual steps below for database setup
-```
-
-## Option 2: Manual Setup
-
-### Step 1: Install Python Dependencies
-```powershell
-# Create virtual environment
-python -m venv venv
-
-# Activate it
+py -3.9 -m venv venv
 .\venv\Scripts\Activate.ps1
-
-# Install packages
 pip install -r requirements.txt
 ```
 
-### Step 2: Setup MySQL Database
+If PowerShell blocks activation, use Command Prompt:
 
-**Important:** Make sure MySQL is installed and running!
+```bat
+venv\Scripts\activate.bat
+```
 
-1. Open MySQL command line or MySQL Workbench
-2. Run these commands:
+## 3. Configure Django and MySQL
+
+The application requires `DJANGO_SECRET_KEY` and reads allowed admin user IDs from `RESENSE_ADMIN_USERIDS`.
+
+```powershell
+$env:DJANGO_SECRET_KEY = "replace-with-a-long-random-development-secret"
+$env:RESENSE_ADMIN_USERIDS = "your-admin-username"
+```
+
+The current checked-in `textutils/settings.py` points to MySQL database `autism` at `127.0.0.1:3307`, with local development credentials currently configured in that file. Change the database connection values to match your own local MySQL installation. Never use development credentials in production.
+
+Create the database if needed:
 
 ```sql
-CREATE DATABASE autism;
-USE autism;
-
-CREATE TABLE Users (
-    name VARCHAR(100),
-    mailid VARCHAR(100),
-    mobileno VARCHAR(20),
-    userid VARCHAR(50) PRIMARY KEY,
-    password VARCHAR(50)
-);
-
-CREATE TABLE vfiles (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    vpath VARCHAR(255),
-    vdescr TEXT
-);
+CREATE DATABASE autism CHARACTER SET utf8mb4;
 ```
 
-### Step 3: Update Database Password (if needed)
+Some legacy application paths use a pre-existing `users` table and `vfiles` table in addition to Django-managed tables. Review [MYSQL_SETUP.md](MYSQL_SETUP.md) before assuming migrations create every required table.
 
-Edit `textutils/settings.py` and update the password:
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'autism',
-        'USER': 'root',
-        'PASSWORD': '',  # Add your MySQL password here
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
-    }
-}
-```
+## 4. Apply migrations
 
-### Step 4: Run Django Setup
 ```powershell
-# Make sure virtual environment is activated
 python manage.py migrate
 ```
 
-### Step 5: Start the Server
+## 5. Configure the experimental video model (only if using video inference)
+
+The inference code expects the model outside the repository at:
+
+```text
+C:\ReSenseResearchData\video\processed\cnn_regularized\video_frame_cnn_regularized.h5
+```
+
+The model and research dataset are not distributed in this repository. They must be obtained and used only under applicable access, consent, privacy, and institutional conditions. If your authorized model is stored elsewhere, update `MODEL_PATH` in `video_cnn_inference.py`.
+
+## 6. Run the application
+
 ```powershell
 python manage.py runserver
 ```
 
-Or simply run:
+Open http://127.0.0.1:8000/.
+
+## 7. Useful checks
+
 ```powershell
-.\run.bat
+python manage.py check
+python -m py_compile main.py process_video.py video_cnn_inference.py
+python manage.py test textutils
 ```
 
-## Access the Application
+The project's automated video test mocks the external processing subprocess; it does not independently validate CNN inference. A real video upload test is separate.
 
-- **Main Page:** http://127.0.0.1:8000/
-- **Registration:** http://127.0.0.1:8000/registration/
-- **User Login:** http://127.0.0.1:8000/login/
-- **Admin Login:** http://127.0.0.1:8000/login1
-  - Username: `admin`
-  - Password: `admin`
+## Current workflow summary
 
-## Common Issues & Solutions
+- Questionnaire: ten Q-CHAT-10 items, configured for ages 18–30 months; result is a screening threshold label.
+- Video: upload supported video, extract eight evenly sampled 64×64 JPEG frames, run the CNN on the fifth extracted frame, and store the experimental result.
+- Dashboard: questionnaire and video histories are displayed separately; no combined score is calculated.
 
-### 1. MySQL Connection Error
-**Error:** `Can't connect to MySQL server`
+The historical participant-level CNN test accuracy was 51.25% (ROC-AUC 0.5394), close to chance. Do not present the video model as a reliable classifier or diagnostic tool.
 
-**Solution:**
-- Ensure MySQL service is running
-- Check Windows Services for MySQL
-- Verify credentials in `settings.py`
+## Troubleshooting
 
-### 2. mysqlclient Installation Fails
-**Error:** `error: Microsoft Visual C++ 14.0 is required`
+- **Missing `DJANGO_SECRET_KEY`:** set the environment variable in the same PowerShell session before running Django.
+- **MySQL connection error:** verify the MySQL service, database name, port, username, password, and legacy tables. See [MYSQL_SETUP.md](MYSQL_SETUP.md).
+- **Missing CNN model:** confirm the external model exists at the configured `MODEL_PATH`; do not expect it inside the clone.
+- **TensorFlow/OpenCV installation errors:** verify Python 3.9.4 and pinned package compatibility before changing versions.
+- **Video processing timeout:** try a shorter supported video; the upload workflow has a 180-second subprocess timeout.
 
-**Solution A:** Install pymysql instead
-```powershell
-pip install pymysql
-```
-Then uncomment these lines in `textutils/__init__.py`:
-```python
-import pymysql
-pymysql.install_as_MySQLdb()
-```
-
-**Solution B:** Download and install mysqlclient wheel
-1. Download from: https://www.lfd.uci.edu/~gohlke/pythonlibs/#mysqlclient
-2. Install: `pip install mysqlclient‑1.4.6‑cp310‑cp310‑win_amd64.whl`
-
-### 3. TensorFlow Installation Issues
-**Error:** TensorFlow version not compatible
-
-**Solution:**
-```powershell
-pip uninstall tensorflow
-pip install tensorflow==2.10.0
-```
-
-### 4. Port Already in Use
-**Error:** `Error: That port is already in use`
-
-**Solution:**
-```powershell
-python manage.py runserver 8080
-```
-
-### 5. Static Files Not Loading
-**Solution:**
-```powershell
-python manage.py collectstatic
-```
-
-### 6. Dataset Images Missing
-**Solution:**
-- Ensure training images are in `dataset/training_set/Autistic/` and `dataset/training_set/Non_Autistic/`
-- Ensure test images are in `dataset/test_set/Autistic/` and `dataset/test_set/Non_Autistic/`
-- You need actual image files for the CNN model to work
-
-## Project Features
-
-1. **User Registration & Login** - Create account and login
-2. **Questionnaire Analysis** - Answer autism screening questions
-3. **Video Analysis** - Upload child behavior videos for AI analysis
-4. **Admin Panel** - View uploaded videos and results
-
-## File Structure
-```
-├── manage.py              # Django entry point
-├── requirements.txt       # Python dependencies
-├── setup.ps1             # Automated setup script
-├── run.bat               # Quick start script
-├── textutils/            # Django app
-│   ├── settings.py       # Configuration
-│   ├── urls.py           # URL routing
-│   └── views.py          # Business logic
-├── templates/            # HTML files
-├── static/uploads/       # Uploaded videos
-├── dataset/              # Training images
-│   ├── training_set/
-│   │   ├── Autistic/
-│   │   └── Non_Autistic/
-│   └── test_set/
-│       ├── Autistic/
-│       └── Non_Autistic/
-└── database/             # SQL schemas
-```
-
-## Testing the Application
-
-1. Register a new user
-2. Login with credentials
-3. Try the questionnaire at `/analyze`
-4. Upload a video at `/find`
-
-## Need Help?
-
-Check the full documentation in `SETUP_INSTRUCTIONS.md`
+_Last updated: 2 December 2026._
