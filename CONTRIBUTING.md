@@ -1,256 +1,88 @@
-# Contributing to Autism Detection System
+# Contributing to ReSense
 
-First off, thank you for considering contributing to the Autism Detection System! It's people like you that make this project better for everyone.
+Thank you for your interest in improving ReSense — an AI-assisted autism screening and behavioral assessment system.
 
-## Table of Contents
+ReSense is a B.Tech final-year project. Contributions should preserve the project's research integrity, privacy requirements, and clear distinction between implemented, tested, experimental, and proposed functionality.
 
-- [Code of Conduct](#code-of-conduct)
-- [How Can I Contribute?](#how-can-i-contribute)
-- [Development Setup](#development-setup)
-- [Coding Standards](#coding-standards)
-- [Commit Guidelines](#commit-guidelines)
-- [Pull Request Process](#pull-request-process)
+> ReSense provides preliminary screening support only. It is not a medical diagnostic system and must not replace professional clinical assessment or diagnosis.
 
-## Code of Conduct
+## Before contributing
 
-This project and everyone participating in it is governed by our Code of Conduct. By participating, you are expected to uphold this code.
+- Read [README.md](README.md) for the current implementation and limitations.
+- Read [QUICKSTART.md](QUICKSTART.md) to configure the Windows development environment.
+- Check existing issues before starting substantial work.
+- Discuss large changes before implementing them.
 
-### Our Standards
+## Development environment
 
-- Using welcoming and inclusive language
-- Being respectful of differing viewpoints and experiences
-- Gracefully accepting constructive criticism
-- Focusing on what is best for the community
-- Showing empathy towards other community members
+The recorded development baseline is Windows, Python 3.9.4, Django 2.2.8, MySQL 8.0.x, TensorFlow 2.6.2, and OpenCV 4.5.5. Install the pinned packages from `requirements.txt`. Check compatibility before changing versions.
 
-## How Can I Contribute?
+## Development workflow
 
-### Reporting Bugs
+1. Fork or clone the repository.
+2. Create a focused branch from `main`.
+3. Inspect the existing implementation before modifying it.
+4. Make the smallest change that addresses the issue.
+5. Add or update tests where appropriate.
+6. Run relevant checks.
+7. Review the diff for accidental data, secrets, or generated files.
+8. Open a pull request with a clear description and test evidence.
 
-Before creating bug reports, please check existing issues to avoid duplicates. When creating a bug report, include:
+Example:
 
-- **Clear title and description**
-- **Steps to reproduce** the problem
-- **Expected behavior**
-- **Actual behavior**
-- **Screenshots** (if applicable)
-- **Environment details** (OS, Python version, etc.)
-
-### Suggesting Enhancements
-
-Enhancement suggestions are tracked as GitHub issues. When creating an enhancement suggestion, include:
-
-- **Clear title and description**
-- **Use case** - Why is this enhancement needed?
-- **Proposed solution**
-- **Alternative solutions** you've considered
-
-### Code Contributions
-
-1. **Fork** the repository
-2. **Clone** your fork locally
-3. **Create a branch** for your feature
-4. **Make your changes**
-5. **Test** your changes
-6. **Commit** with clear messages
-7. **Push** to your fork
-8. **Open a Pull Request**
-
-## Development Setup
-
-### Prerequisites
-
-- Python 3.7 or higher
-- Git
-- Virtual environment tool
-
-### Setup Steps
-
-```bash
-# Clone your fork
-git clone https://github.com/yourusername/autism-detection.git
-cd autism-detection
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run migrations
-python manage.py migrate
-
-# Run tests (when available)
-python manage.py test
-
-# Start development server
-python manage.py runserver
+```powershell
+git switch main
+git pull --ff-only origin main
+git switch -c docs/describe-assessment-workflow
 ```
 
-## Coding Standards
-
-### Python Style Guide
-
-Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/) style guide:
-
-```python
-# Good
-def calculate_autism_score(responses):
-    """Calculate autism screening score from questionnaire responses."""
-    total_score = sum(responses.values())
-    return total_score
-
-# Bad
-def calc(r):
-    s=sum(r.values())
-    return s
-```
-
-### Django Best Practices
-
-- Use Django ORM instead of raw SQL queries
-- Implement proper error handling
-- Use Django's built-in authentication
-- Follow Django's MVT (Model-View-Template) pattern
-
-### Code Documentation
-
-- Add docstrings to all functions and classes
-- Comment complex logic
-- Keep comments up-to-date
-
-```python
-def process_video_frame(frame, model):
-    """
-    Process a single video frame for autism detection.
-    
-    Args:
-        frame (np.ndarray): Video frame as numpy array
-        model (keras.Model): Trained CNN model
-        
-    Returns:
-        tuple: (prediction, confidence_score)
-    """
-    # Implementation here
-    pass
-```
-
-## Commit Guidelines
-
-### Commit Message Format
-
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-### Types
-
-- **feat**: New feature
-- **fix**: Bug fix
-- **docs**: Documentation changes
-- **style**: Code style changes (formatting)
-- **refactor**: Code refactoring
-- **test**: Adding tests
-- **chore**: Maintenance tasks
-
-### Examples
-
-```bash
-feat(video): add frame preprocessing function
-
-Add new function to preprocess video frames before CNN analysis.
-Includes normalization and resizing.
-
-Closes #123
-```
-
-```bash
-fix(auth): resolve login redirect issue
-
-Fixed bug where users were not redirected to dashboard after login.
-Updated redirect logic in views.py.
-
-Fixes #456
-```
-
-## Pull Request Process
-
-### Before Submitting
-
-1. **Update documentation** if needed
-2. **Add/update tests** for new features
-3. **Ensure all tests pass**
-4. **Follow coding standards**
-5. **Update CHANGELOG.md** (if exists)
-
-### PR Description Template
-
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
+Stage only the intended files. Avoid blindly staging the entire working directory.
 
 ## Testing
-Describe the tests you ran
 
-## Checklist
-- [ ] My code follows the project's style guidelines
-- [ ] I have commented my code, particularly in hard-to-understand areas
-- [ ] I have made corresponding changes to the documentation
-- [ ] My changes generate no new warnings
-- [ ] I have added tests that prove my fix is effective or that my feature works
-- [ ] New and existing unit tests pass locally with my changes
+For changes to the Django application, run relevant checks such as:
+
+```powershell
+python manage.py check
+python manage.py test textutils
 ```
 
-### Review Process
+For video preprocessing code:
 
-1. At least one maintainer must approve the PR
-2. All tests must pass
-3. No merge conflicts
-4. Address all review comments
+```powershell
+python -m py_compile main.py process_video.py video_cnn_inference.py
+```
 
-## Areas for Contribution
+Describe which tests were run and whether external services, MySQL, video files, or trained models were mocked or required. Passing software tests does not establish clinical validity.
 
-### High Priority
+## Research and dataset safeguards
 
-- [ ] Improve CNN model accuracy
-- [ ] Add unit tests
-- [ ] Enhance UI/UX
-- [ ] Mobile responsiveness
-- [ ] API documentation
+- Never commit participant-identifiable videos, images, records, or private datasets.
+- Keep original research datasets unchanged and store them outside the application repository.
+- Preserve dataset provenance, version, licence, access conditions, checksums, and processing records.
+- Do not assume permission to use or redistribute a dataset.
+- Do not combine modalities without documented participant-level linkage and appropriate permissions.
+- Do not invent dataset details, model architecture, training settings, or evaluation results.
 
-### Medium Priority
+## Medical and ethical wording
 
-- [ ] Performance optimization
-- [ ] Code refactoring
-- [ ] Additional data validation
-- [ ] Logging improvements
+Describe the project as an **AI-assisted autism screening and behavioral assessment system**. Do not call it a diagnostic system or clinically validated tool. Questionnaire and experimental video results must not be presented as a medical diagnosis.
 
-### Good First Issues
+## Pull request checklist
 
-- [ ] Update documentation
-- [ ] Fix typos
-- [ ] Add code comments
-- [ ] UI improvements
-- [ ] Add example datasets
+- [ ] The change is focused and explained.
+- [ ] Existing functionality is preserved where possible.
+- [ ] Relevant tests or checks were run and reported accurately.
+- [ ] Documentation matches the actual implementation.
+- [ ] No secrets, personal data, participant data, or unauthorized datasets are included.
+- [ ] Claims about performance and validation are supported by evidence.
 
-## Questions?
+## Commit message examples
 
-Feel free to:
-- Open an issue for discussion
-- Contact the maintainers
-- Join our community chat (if available)
+- `docs: clarify ReSense video workflow`
+- `fix: validate questionnaire submission token`
+- `test: cover Q-CHAT-10 response scoring`
 
----
+Thank you for helping keep ReSense accurate, maintainable, and responsible.
 
-Thank you for contributing! 🎉
+_Last updated: 2 December 2026._
