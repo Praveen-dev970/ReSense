@@ -1,591 +1,326 @@
-# 🧠 Autism Detection System
+# ReSense — Intelligent Autism Screening and Behavioral Assessment System
 
-A comprehensive machine learning-based system for detecting Autism Spectrum Disorder (ASD) in children using multiple approaches including questionnaire analysis, video processing, and deep learning CNN models.
+ReSense is an **AI-assisted autism screening and behavioral assessment system**. It provides preliminary screening support through a questionnaire workflow and an experimental video-frame analysis workflow.
 
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/)
-[![Django](https://img.shields.io/badge/Django-2.2.8-green.svg)](https://www.djangoproject.com/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.6.2-orange.svg)](https://www.tensorflow.org/)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+> **Important:** ReSense is not a medical diagnostic system. Its outputs are preliminary screening support and should not replace professional clinical assessment or diagnosis.
 
-## 📋 Table of Contents
+## Project status
 
-- [Overview](#overview)
-- [Features](#features)
-- [System Architecture](#system-architecture)
-- [Technologies Used](#technologies-used)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Dataset Information](#dataset-information)
-- [Model Details](#model-details)
-- [Web Interface](#web-interface)
-- [API Endpoints](#api-endpoints)
-- [Contributing](#contributing)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
+**Application development and integration:** Core questionnaire, video-upload/inference workflow, user dashboard, and result persistence have been implemented and tested by the project developer.
 
-## 🎯 Overview
+**Research status:** The video CNN is experimental. Its historical participant-level evaluation showed performance close to chance; it should not be interpreted as a reliable ASD classifier. The application’s questionnaire and video results are displayed separately and are not combined into a single score or diagnosis.
 
-This project implements a multi-modal autism detection system that combines:
-- **Questionnaire-based Assessment**: Uses standardized autism screening questions (A-10 questionnaire)
-- **Video Analysis**: Processes video files to extract behavioral patterns using CNN
-- **Machine Learning Models**: Multiple ML algorithms (Random Forest, Decision Trees, KNN, Naive Bayes)
-- **Deep Learning**: Custom CNN architecture for image-based classification
-- **Web Application**: User-friendly Django-based interface for assessments
+This README describes the current implementation and known limitations. Features that are not verified in the application are not presented as completed.
 
-The system aims to assist healthcare professionals and parents in early detection of autism spectrum disorder in children, enabling timely intervention and support.
+## Main features
 
-## ✨ Features
+### 1. Q-CHAT-10 questionnaire screening
 
-### Core Functionality
-- 🎯 **Multi-Modal Detection**: Combines questionnaire data with video/image analysis
-- 🧪 **Machine Learning Pipeline**: Implements multiple algorithms for comparison and ensemble predictions
-- 🎥 **Video Processing**: Extracts frames from videos for behavioral analysis
-- 📊 **Data Visualization**: Interactive charts and analysis using Streamlit and Plotly
-- 👤 **User Management**: Registration, login, and authentication system
-- 💾 **Database Integration**: MySQL database for storing user data and results
-- 📈 **Model Training**: Includes scripts for training custom CNN models
-- 🔒 **Admin Dashboard**: Separate admin interface for managing the system
+- Ten questionnaire items with demographic/background fields.
+- Configured for children aged **18–30 months**.
+- Validates all ten responses and required demographic fields.
+- Calculates the documented Q-CHAT-10 screening score.
+- Scoring implemented in `textutils/questionnaire.py`:
+  - A1–A9: **Sometimes, Rarely, Never** score 1.
+  - A10: **Always, Usually, Sometimes** score 1.
+  - Configured threshold: **3**; a score greater than 3 is labelled **Above threshold**, otherwise **At or below threshold**.
+- Saves the submitted answers and result for the authenticated user.
+- Uses a unique submission token to help prevent duplicate questionnaire submissions.
+- Previously saved answers are reconstructed and displayed with the result.
 
-### Analysis Features
-- Question-based autism screening (10-question assessment)
-- Video upload and frame extraction
-- CNN-based image classification (Autistic/Non-Autistic)
-- Multiple ML model comparison
-- Result visualization and reporting
-- Historical data tracking
+The questionnaire output is a screening result, not a diagnosis.
 
-## 🏗️ System Architecture
+### 2. Video upload and experimental CNN inference
 
-```
-┌─────────────────┐
-│   Web Interface │ (Django)
-└────────┬────────┘
-         │
-    ┌────┴────┐
-    │  Views  │ (Request Handling)
-    └────┬────┘
-         │
-    ┌────┴────────────────────┐
-    │                         │
-┌───┴────┐          ┌────────┴─────┐
-│ MySQL  │          │ ML Pipeline  │
-│   DB   │          │   - CNN      │
-└────────┘          │   - RF/KNN   │
-                    │   - Analysis │
-                    └──────────────┘
-```
+- Authenticated users can upload `.mp4`, `.avi`, `.mov`, and `.mkv` videos.
+- Maximum upload size enforced by the view: **100 MB**.
+- OpenCV extracts **8 evenly sampled frames** from a video.
+- Each extracted frame is resized to **64 × 64** and saved as JPEG at quality **90**.
+- The inference script selects the **fifth extracted frame** (`frame_004.jpg`) for CNN inference.
+- The selected frame is decoded as RGB, resized to 64 × 64, and normalized to the range [0, 1].
+- The CNN returns an experimental class label (**ASD** or **TD**) and a raw model score.
+- Successful video assessment metadata is stored in MySQL for the authenticated user.
+- The temporary uploaded video is deleted after processing.
 
-## 🛠️ Technologies Used
+The displayed model score is a raw model output, **not a calibrated probability or a measure of diagnostic certainty**. The video workflow is experimental and must not be used to make clinical decisions.
 
-### Backend
-- **Python 3.8+**: Core programming language
-- **Django 2.2.8**: Web framework
-- **TensorFlow 2.6.2**: Deep learning framework
-- **Keras 2.6.0**: High-level neural networks API
-- **OpenCV 4.5.5**: Video and image processing
+### 3. User dashboard and data separation
 
-### Machine Learning
-- **scikit-learn 0.24.2**: ML algorithms and preprocessing
-- **pandas 1.3.5**: Data manipulation and analysis
-- **numpy 1.21.6**: Numerical computing
-- **seaborn 0.11.2**: Statistical data visualization
-- **plotly 5.13.1**: Interactive visualizations
+- Questionnaire and video assessment histories are stored and displayed separately.
+- The dashboard does not calculate a combined score or combined ASD probability.
+- A result from one assessment type does not imply that the other assessment has been completed.
+- User-facing records are scoped to the authenticated user.
+- Administrative access is protected separately from ordinary user access.
 
-### Frontend
-- **HTML/CSS**: Web interface templates
-- **Streamlit 1.19.0**: Interactive data apps
-- **Bootstrap**: Responsive design (implied from templates)
+## Application architecture
 
-### Database
-- **MySQL**: Primary database
-- **mysqlclient 1.4.5**: MySQL database connector
-- **SQLite3**: Secondary database option
-
-## 📦 Installation
-
-### Prerequisites
-- Python 3.8 or higher
-- MySQL Server
-- Git
-- pip (Python package manager)
-
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/Venu22003/Autism-detection-system.git
-cd Autism-detection-system
+```text
+User
+ |
+ v
+Django web application
+ |------------------------------|
+ |                              |
+ v                              v
+Q-CHAT-10 workflow          Video upload workflow
+ |                              |
+ v                              v
+Questionnaire scoring       process_video.py
+ |                              |
+ v                              v
+MySQL screening records     main.py (OpenCV frame extraction)
+                                |
+                                v
+                         video_cnn_inference.py
+                                |
+                                v
+                         Trained CNN model
+                                |
+                                v
+                         MySQL video result
+ |                              |
+ |--------------|---------------|
+                v
+        User dashboard
+   (separate result histories)
 ```
 
-### Step 2: Create Virtual Environment
+## Technologies
 
-```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
+| Area | Technology |
+|---|---|
+| Language | Python |
+| Web framework | Django 2.2.8 |
+| Database | MySQL |
+| Video processing | OpenCV 4.5.5 |
+| Deep learning inference | TensorFlow 2.6.2 / Keras 2.6.0 |
+| Data and ML utilities | NumPy, pandas, scikit-learn |
+| Front end | Django templates, HTML, CSS, JavaScript |
 
-# Linux/Mac
-python3 -m venv venv
-source venv/bin/activate
+Pinned Python dependencies are listed in [requirements.txt](requirements.txt). Streamlit is present in the dependency list, but a current Streamlit workflow is not documented here as an implemented application feature.
+
+## Development environment
+
+The project has been developed and tested in the following environment:
+
+- Windows
+- Python 3.9.4 virtual environment
+- Django 2.2.8
+- MySQL 8.0.x
+- TensorFlow 2.6.2
+- OpenCV 4.5.5
+
+Other environments and dependency combinations have not been established by this project documentation.
+
+## Setup and running (Windows)
+
+The steps below describe the development setup. They are not a production deployment guide.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Praveen-dev970/ReSense.git
+cd ReSense
 ```
 
-### Step 3: Install Dependencies
+### 2. Create and activate a virtual environment
 
-```bash
+```powershell
+py -3.9 -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks script activation, use the execution-policy procedure approved for your machine, or activate the environment from Command Prompt:
+
+```bat
+venv\Scripts\activate.bat
+```
+
+### 3. Install dependencies
+
+```powershell
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### Step 4: Database Setup
+The pinned legacy framework versions may require a compatible Python and Windows package environment. If installation fails, verify the Python version and package availability before changing dependency versions.
 
-1. **Create MySQL Database**:
+### 4. Configure environment and database
+
+The Django settings require the `DJANGO_SECRET_KEY` environment variable. The admin user IDs are read from the comma-separated `RESENSE_ADMIN_USERIDS` environment variable.
+
+Example PowerShell session:
+
+```powershell
+$env:DJANGO_SECRET_KEY = "replace-with-a-long-random-development-secret"
+$env:RESENSE_ADMIN_USERIDS = "your-admin-username"
+```
+
+The current `textutils/settings.py` database configuration uses a MySQL database named `autism`, host `127.0.0.1`, port `3307`, user `root`, and an empty password. **Change these local development settings to match your own MySQL configuration before running the application. Do not use an empty database password or development settings in production.**
+
+Create the database in MySQL if it does not already exist:
+
 ```sql
-CREATE DATABASE autism;
+CREATE DATABASE autism CHARACTER SET utf8mb4;
 ```
 
-2. **Import Database Schema**:
-```bash
-mysql -u root -p autism < database/autism.sql
-```
+The project also contains legacy database-table usage. Ensure the required legacy tables are present in your local database before exercising those workflows. Do not assume that Django migrations create every legacy table used by the application.
 
-3. **Configure Database Settings** in `textutils/settings.py`:
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'autism',
-        'USER': 'root',
-        'PASSWORD': 'your_password',
-        'HOST': 'localhost',
-        'PORT': '3306',
-    }
-}
-```
+### 5. Apply Django migrations
 
-### Step 5: Run Migrations
-
-```bash
+```powershell
 python manage.py migrate
 ```
 
-### Step 6: Create Directories
+### 6. Configure the video CNN model file
 
-```bash
-# Create necessary directories
-mkdir -p output_frames
-mkdir -p static/uploads
+The inference module currently expects the trained model at:
+
+```text
+C:\ReSenseResearchData\video\processed\cnn_regularized\video_frame_cnn_regularized.h5
 ```
 
-## 🚀 Usage
+The research data and trained model are **not included in this Git repository**. Keep original research datasets outside the application repository and do not commit participant data or model files without the required permissions. If your model is stored elsewhere, update `MODEL_PATH` in `video_cnn_inference.py` to the correct local path.
 
-### Running the Django Web Application
+### 7. Start the Django development server
 
-```bash
-# Start the development server
+```powershell
 python manage.py runserver
-
-# Access the application at:
-# http://localhost:8000
 ```
 
-Or use the provided batch file (Windows):
-```bash
-run.bat
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in your browser.
+
+## Video processing details
+
+The frame-extraction settings in `main.py` are:
+
+| Setting | Value |
+|---|---:|
+| Frames sampled per video | 8 |
+| Frame dimensions | 64 × 64 |
+| JPEG quality | 90 |
+| Frame selected for CNN inference | Fifth extracted frame (index 4) |
+
+The preprocessing was aligned with the CNN training pipeline in commit [b18289a](https://github.com/Praveen-dev970/ReSense/commit/b18289a7db827c6f1e9c6a3f59929b4a99059cbe). This correction aligns frame sampling and image preprocessing; **it does not demonstrate improved model performance**. The historical evaluation metrics below were not recalculated after this application preprocessing correction.
+
+## Experimental video CNN: model and evaluation
+
+The research CNN used for the video-frame experiment is separate from the questionnaire scoring logic.
+
+### Training configuration recorded for the experiment
+
+- Input image size: 64 × 64 RGB.
+- CNN convolution blocks: 16, 32, and 64 filters (3 × 3, ReLU), with max pooling.
+- Dense layer: 32 units with ReLU.
+- Dropout: 0.4.
+- Output: one sigmoid unit.
+- L2 regularization: 1e-4.
+- Optimizer: Adam, learning rate 0.0001.
+- Loss: binary cross-entropy.
+- Batch size: 32; maximum 15 epochs.
+- Early stopping on validation loss (patience 3; restore best weights).
+- Training/validation/test split was participant-based using class-prefixed participant keys.
+
+### Historical participant-level test results
+
+The recorded evaluation used 80 test participants (40 ASD and 40 TD). Segment-level predictions were averaged per participant before classification.
+
+| Metric | Result |
+|---|---:|
+| Accuracy | 51.25% |
+| Balanced accuracy | 51.25% |
+| Precision | 51.16% |
+| Sensitivity (recall) | 55.00% |
+| Specificity | 47.50% |
+| F1-score | 53.01% |
+| ROC-AUC | 0.5394 |
+
+Confusion matrix (actual rows; predicted columns):
+
+|  | Predicted TD | Predicted ASD |
+|---|---:|---:|
+| Actual TD | 19 | 21 |
+| Actual ASD | 18 | 22 |
+
+These historical results are close to chance and indicate limited discrimination on that evaluation set. They do **not** establish reliable ASD-versus-TD classification or clinical validity. They are research results, not a performance guarantee for an individual uploaded video. The application's inference uses one selected frame per uploaded video; do not equate that application workflow with the participant-level aggregation protocol used for the historical experiment.
+
+## Dataset and research-data handling
+
+The video CNN experiment used the **OpenPose ADOS Dataset**, Zenodo record [10.5281/zenodo.22641170](https://doi.org/10.5281/zenodo.22641170), version 3.
+
+The dataset record describes 160 children (80 ASD and 80 TD). The research archive is maintained outside this repository under the project's research-data directory. The original archive checksum was checked against the dataset record by the project developer.
+
+The dataset record identifies a **CC BY 4.0** licence. This does not remove the need to check participant privacy, consent, institutional permissions, underlying video rights, and the dataset's applicable conditions before processing, publication, or redistribution. Do not assume that this repository grants access to the dataset.
+
+Original research data should remain unchanged. Keep raw and processed data separate and retain source, licence, access, checksum, and processing records.
+
+## Testing status
+
+The following checks have been reported by the project developer:
+
+- Django system check passed.
+- Python compilation check for the corrected frame-extraction script passed.
+- Eight sampled frames were checked for the expected 64 × 64 × 3 dimensions.
+- A real video upload was processed through the application and a result was persisted in MySQL.
+- Django automated tests: 14 passed using the project's isolated test settings and in-memory SQLite database.
+- Additional developer-reported application test runs covered authentication, questionnaire, video assessment, dashboard, and data-access checks.
+
+The automated video test mocks the external processing subprocess; it does not by itself validate real CNN inference. The real-upload test was performed separately. These software tests do not constitute clinical validation or prove diagnostic performance.
+
+## Known limitations
+
+- ReSense is a preliminary screening-support project, not a diagnostic system.
+- The questionnaire and video workflows are separate; there is no combined multimodal score.
+- The video CNN has limited historical test performance (51.25% accuracy and ROC-AUC 0.5394 at participant level).
+- The model score is not calibrated as a clinical probability.
+- Runtime video inference uses one selected frame from the eight extracted frames.
+- The trained model and research dataset are stored outside the repository, so a fresh clone does not contain everything required to run video inference.
+- The current settings and dependency versions are development-era configuration and need a security and compatibility review before deployment.
+- Clinical validation, prospective evaluation, and assessment of generalization to independent populations have not been established.
+
+## Repository structure (key files)
+
+```text
+ReSense/
+├── manage.py
+├── requirements.txt
+├── main.py                       # OpenCV frame extraction
+├── process_video.py              # Video processing orchestration
+├── video_cnn_inference.py        # Selected-frame CNN inference
+├── textutils/
+│   ├── questionnaire.py           # Q-CHAT-10 scoring logic
+│   ├── models.py                  # Questionnaire/video result models
+│   ├── views.py                   # Django request and assessment workflows
+│   ├── settings.py
+│   └── test_settings.py           # Isolated automated-test settings
+├── templates/                     # Django templates
+├── static/                        # Static assets and upload directory
+└── output_frames/                 # Generated frame output (runtime)
 ```
 
-### Running the Streamlit Dashboard
+## Academic and ethical use
 
-```bash
-streamlit run first.py
-```
+When describing or presenting ReSense:
 
-### Training the CNN Model
+- Use the term **AI-assisted autism screening and behavioral assessment system**.
+- Describe outputs as preliminary screening support.
+- Do not claim clinical diagnosis, clinical validation, or reliable diagnostic performance.
+- Report the historical CNN evaluation honestly, including its limitations.
+- Do not merge results from separate datasets or research experiments unless participant-level linkage and permissions are documented.
+- Cite the source dataset and relevant research publications when using their data or methods.
 
-```bash
-# Train the CNN model on your dataset
-python cnn.py
-```
+## Citation
 
-This will:
-- Load training and test data from `dataset/`
-- Train the model for 25 epochs
-- Save the model as `autism_detection_model.h5`
+If you refer to the dataset used in the video CNN experiment, cite the dataset record:
 
-### Video Processing
+> S. Natraj, N. Kojovic, T. Maillart, and M. Schaer, “OpenPose ADOS Dataset,” Zenodo, version 3, 2026, doi: [10.5281/zenodo.22641170](https://doi.org/10.5281/zenodo.22641170).
 
-```bash
-# Process a video file to extract frames
-python main.py path/to/video.mp4
-```
+## Disclaimer
 
-## 📁 Project Structure
-
-```
-autism-detection-system/
-├── manage.py                    # Django management script
-├── requirements.txt             # Python dependencies
-├── README.md                    # Project documentation
-├── LICENSE                      # License file
-├── .gitignore                   # Git ignore rules
-│
-├── textutils/                   # Main Django app
-│   ├── __init__.py
-│   ├── settings.py              # Django settings
-│   ├── urls.py                  # URL routing
-│   ├── views.py                 # View functions
-│   ├── models.py                # Database models
-│   ├── wsgi.py                  # WSGI config
-│   └── asgi.py                  # ASGI config
-│
-├── templates/                   # HTML templates
-│   ├── index.html               # Home page
-│   ├── login.html               # User login
-│   ├── registration.html        # User registration
-│   ├── autism.html              # Assessment results
-│   ├── find_artism.html         # Assessment form
-│   ├── analyze1.html            # Admin dashboard
-│   ├── analyze2.html            # Video upload
-│   ├── analyze3.html            # Video listing
-│   ├── analyze4.html            # Results display
-│   └── style.css                # Stylesheet
-│
-├── static/                      # Static files
-│   └── uploads/                 # Uploaded videos
-│
-├── data/                        # Data files
-│   ├── Autism-Child-Data.csv    # Raw dataset
-│   └── temp.csv                 # Temporary data
-│
-├── dataset/                     # Training/test images
-│   ├── training_set/
-│   │   ├── Autistic/            # Autistic class images
-│   │   └── Non_Autistic/        # Non-autistic class images
-│   └── test_set/
-│       ├── Autistic/
-│       └── Non_Autistic/
-│
-├── database/                    # Database files
-│   └── autism.sql               # MySQL schema
-│
-├── output_frames/               # Extracted video frames
-│
-├── Models & Scripts:
-├── cnn.py                       # CNN model training
-├── predict.py                   # Prediction script
-├── main.py                      # Video frame extraction
-├── first.py                     # Streamlit dashboard
-├── views.py                     # Additional views
-├── test_mysql.py                # Database test
-│
-├── Data Files:
-├── dataset2.csv                 # Questionnaire dataset
-├── featuresdb6.csv              # Feature database
-├── pcdb6.csv                    # Principal components
-├── outputs_main.csv             # Model outputs
-├── autism_detection_model.h5    # Trained CNN model
-│
-└── Documentation:
-    ├── SETUP_INSTRUCTIONS.md    # Setup guide
-    ├── QUICKSTART.md            # Quick start guide
-    ├── CONTRIBUTING.md          # Contribution guidelines
-    ├── MYSQL_SETUP.md           # MySQL setup guide
-    └── GITHUB_SETUP.md          # GitHub setup guide
-```
-
-## 📊 Dataset Information
-
-### Questionnaire Dataset (`dataset2.csv`)
-- **Questions**: 10 autism screening questions (Q1-Q10)
-- **Demographics**: Age, gender
-- **Medical History**: Jaundice history, family ASD history
-- **Target**: Class label (Autistic/Non-Autistic)
-- **Source**: Based on standardized autism screening questionnaires
-
-### Image Dataset (`dataset/`)
-- **Classes**: Autistic, Non_Autistic
-- **Structure**: Organized in training_set and test_set folders
-- **Format**: Images (JPG/PNG)
-- **Size**: 64x64 pixels (resized during preprocessing)
-
-### Features
-- 10 behavioral assessment scores
-- Age (numerical)
-- Gender (categorical)
-- Jaundice history (Yes/No)
-- Family ASD history (Yes/No)
-
-## 🤖 Model Details
-
-### CNN Architecture
-
-```python
-Model: Sequential
-_________________________________________________________________
-Layer (type)                 Output Shape              Params
-=================================================================
-Conv2D (32 filters, 3x3)     (None, 62, 62, 32)       896
-MaxPooling2D (2x2)           (None, 31, 31, 32)       0
-Conv2D (32 filters, 3x3)     (None, 29, 29, 32)       9248
-MaxPooling2D (2x2)           (None, 14, 14, 32)       0
-Flatten                      (None, 6272)              0
-Dense (128 units, ReLU)      (None, 128)               802944
-Dense (1 unit, Sigmoid)      (None, 1)                 129
-=================================================================
-Total params: 813,217
-Trainable params: 813,217
-```
-
-### Training Configuration
-- **Optimizer**: Adam
-- **Loss Function**: Binary Crossentropy
-- **Metrics**: Accuracy
-- **Epochs**: 25
-- **Batch Size**: 32
-- **Input Shape**: (64, 64, 3)
-- **Data Augmentation**: Rescaling (1./255)
-
-### Machine Learning Models
-The system also implements traditional ML algorithms:
-- **Random Forest Classifier**
-- **K-Nearest Neighbors (KNN)**
-- **Decision Trees**
-- **Naive Bayes**
-- **Logistic Regression**
-
-## 🖥️ Web Interface
-
-### User Pages
-
-1. **Home Page** (`/`)
-   - Welcome page with system overview
-   - Navigation to login/registration
-
-2. **Registration** (`/registration`)
-   - New user registration
-   - Fields: Name, Email, Mobile, User ID, Password
-
-3. **Login** (`/login`)
-   - User authentication
-   - Redirects to assessment page
-
-4. **Autism Assessment** (`/analyze`)
-   - 10-question autism screening
-   - Demographic information collection
-   - Instant result display
-
-5. **Video Upload** (`/analyze2`)
-   - Upload video files for analysis
-   - Video description input
-
-6. **Results** (`/autism`)
-   - Display assessment results
-   - Classification: Autistic/Non-Autistic
-
-### Admin Pages
-
-1. **Admin Login** (`/login1`)
-   - Admin credentials: `admin/admin`
-
-2. **Admin Dashboard** (`/analyze1`)
-   - System overview
-   - User management
-
-3. **Video Management** (`/analyze3`, `/analyze4`)
-   - View uploaded videos
-   - Process video files
-
-## 🔌 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/` | Home page |
-| POST | `/registration` | User registration |
-| POST | `/login` | User login |
-| POST | `/login1` | Admin login |
-| GET/POST | `/analyze` | Autism assessment form |
-| GET | `/find` | Assessment page |
-| GET | `/analyze1` | Admin dashboard |
-| POST | `/analyze2` | Video upload |
-| GET | `/analyze3` | Video list view |
-| GET | `/analyze4` | Video results view |
-| POST | `/output` | Video processing |
-
-## 📈 Model Performance
-
-The system achieves the following performance metrics (approximate):
-
-- **CNN Model Accuracy**: ~85-90% on test set
-- **Random Forest Accuracy**: ~88% on questionnaire data
-- **Precision**: High precision for early detection
-- **Recall**: Optimized for minimizing false negatives
-
-*Note: Performance may vary based on dataset quality and size.*
-
-## 🔧 Configuration
-
-### Django Settings (`textutils/settings.py`)
-
-Key configurations to modify:
-
-```python
-# Security
-SECRET_KEY = 'your-secret-key-here'
-DEBUG = False  # Set to False in production
-
-# Database
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'autism',
-        'USER': 'your_username',
-        'PASSWORD': 'your_password',
-        'HOST': 'localhost',
-        'PORT': '3306',
-    }
-}
-
-# Static files
-STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-
-# Media files
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'static/uploads')
-```
-
-## 🧪 Testing
-
-### Run Database Tests
-```bash
-python test_mysql.py
-```
-
-### Test Model Predictions
-```bash
-python predict.py
-```
-
-### Test Video Processing
-```bash
-python main.py test_video.mp4
-```
-
-## 🚀 Deployment
-
-### Production Deployment Steps
-
-1. **Set Environment Variables**:
-```bash
-export DEBUG=False
-export SECRET_KEY='your-production-secret-key'
-export DATABASE_URL='mysql://user:pass@host:port/dbname'
-```
-
-2. **Collect Static Files**:
-```bash
-python manage.py collectstatic
-```
-
-3. **Use Production Server** (e.g., Gunicorn):
-```bash
-pip install gunicorn
-gunicorn textutils.wsgi:application --bind 0.0.0.0:8000
-```
-
-4. **Configure Nginx** (optional):
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
-
-    location /static/ {
-        alias /path/to/staticfiles/;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
-```
-
-## 🤝 Contributing
-
-We welcome contributions to improve this autism detection system! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
-### How to Contribute
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-### Development Guidelines
-
-- Follow PEP 8 style guide for Python code
-- Write meaningful commit messages
-- Add tests for new features
-- Update documentation as needed
-- Ensure all tests pass before submitting PR
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **Dataset Sources**: 
-  - Autism screening questionnaire data
-  - Image datasets for CNN training
-  
-- **Frameworks & Libraries**:
-  - TensorFlow and Keras teams
-  - Django community
-  - scikit-learn developers
-  
-- **Research References**:
-  - Autism screening methodologies
-  - Deep learning for medical diagnosis
-  - Early autism detection studies
-
-## 📞 Contact & Support
-
-- **Project Repository**: [GitHub](https://github.com/Venu22003/Autism-detection-system)
-- **Issues**: [Report bugs or request features](https://github.com/Venu22003/Autism-detection-system/issues)
-
-## 📝 Citation
-
-If you use this project in your research, please cite:
-
-```bibtex
-@software{autism_detection_system,
-  title={Autism Detection System using Machine Learning and Deep Learning},
-  author={Your Name},
-  year={2025},
-  url={https://github.com/Venu22003/Autism-detection-system}
-}
-```
-
-## ⚠️ Disclaimer
-
-This system is designed as an assistive tool for autism screening and should NOT replace professional medical diagnosis. Always consult qualified healthcare professionals for accurate diagnosis and treatment plans. The predictions made by this system are based on machine learning models and may not be 100% accurate.
-
-## 🔮 Future Enhancements
-
-- [ ] Add more diverse datasets
-- [ ] Implement real-time video analysis
-- [ ] Add multi-language support
-- [ ] Integrate with mobile applications
-- [ ] Improve model accuracy with ensemble methods
-- [ ] Add detailed reporting and analytics
-- [ ] Implement user feedback mechanism
-- [ ] Add API for third-party integrations
-- [ ] Deploy as cloud service (AWS/Azure/GCP)
-- [ ] Add explainable AI features (LIME/SHAP)
+ReSense provides preliminary screening support only. It is not a medical diagnostic system and must not replace professional clinical assessment or diagnosis. Do not use its questionnaire labels or experimental video-model outputs as the sole basis for healthcare decisions.
 
 ---
 
-**Made with ❤️ for early autism detection and intervention**
+**Project repository:** [https://github.com/Praveen-dev970/ReSense](https://github.com/Praveen-dev970/ReSense)
 
-*Last Updated: November 2025*
+_Last updated: 2 December 2026_
