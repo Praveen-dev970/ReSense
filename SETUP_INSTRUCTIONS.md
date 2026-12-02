@@ -1,174 +1,116 @@
-# Autism Detection Project - Setup Instructions
+# ReSense — Development Setup Instructions
 
-## Prerequisites
-- Python 3.7 or higher (Python 3.10 detected)
-- MySQL Server installed and running
-- Virtual environment (recommended)
+This is the detailed Windows setup reference for the current ReSense repository. For a shorter path, see [QUICKSTART.md](QUICKSTART.md). For database details, see [MYSQL_SETUP.md](MYSQL_SETUP.md).
 
-## Step-by-Step Setup
+> ReSense is an AI-assisted autism screening and behavioral assessment system for preliminary screening support. It is not a medical diagnostic system and must not replace professional clinical assessment or diagnosis.
 
-### 1. Create and Activate Virtual Environment (Recommended)
+## 1. Verified development baseline
+
+- Windows
+- Python 3.9.4 virtual environment
+- Django 2.2.8
+- MySQL 8.0.x
+- TensorFlow 2.6.2
+- OpenCV 4.5.5
+
+The pinned package list is in `requirements.txt`. These versions are legacy and should not be upgraded without a compatibility check.
+
+## 2. Clone the repository
+
 ```powershell
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-.\venv\Scripts\Activate.ps1
+git clone https://github.com/Praveen-dev970/ReSense.git
+cd ReSense
 ```
 
-### 2. Install Dependencies
-```powershell
-# Upgrade pip first
-python -m pip install --upgrade pip
+## 3. Create and activate the virtual environment
 
-# Install all required packages
+```powershell
+py -3.9 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-**Note:** If `mysqlclient` installation fails on Windows, try:
+Command Prompt alternative:
+
+```bat
+venv\Scripts\activate.bat
+```
+
+## 4. Configure environment variables
+
+Django settings require `DJANGO_SECRET_KEY`. The permitted administrator usernames are read from `RESENSE_ADMIN_USERIDS` as comma-separated values.
+
 ```powershell
-# Alternative: Install pymysql instead
-pip install pymysql
-```
-Then add this to `textutils/__init__.py`:
-```python
-import pymysql
-pymysql.install_as_MySQLdb()
+$env:DJANGO_SECRET_KEY = "replace-with-a-long-random-development-secret"
+$env:RESENSE_ADMIN_USERIDS = "your-admin-username"
 ```
 
-### 3. Setup MySQL Database
-1. Start your MySQL server
-2. Create the database:
+These variables must be set in the shell session used to run Django. Use secure secret management for deployment.
+
+## 5. Configure MySQL
+
+The current `textutils/settings.py` uses database `autism`, host `127.0.0.1`, port `3307`, and a locally configured root account. Change the connection values to match your MySQL installation. Do not commit passwords.
+
+Create the database if necessary:
+
 ```sql
-CREATE DATABASE autism;
-USE autism;
-```
-3. Import the database schema:
-```sql
-source database/autism.sql
-```
-Or manually create tables:
-```sql
-CREATE TABLE Users (
-    name VARCHAR(100),
-    mailid VARCHAR(100),
-    mobileno VARCHAR(20),
-    userid VARCHAR(50) PRIMARY KEY,
-    password VARCHAR(50)
-);
-
-CREATE TABLE vfiles (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    vpath VARCHAR(255),
-    vdescr TEXT
-);
+CREATE DATABASE autism CHARACTER SET utf8mb4;
 ```
 
-### 4. Configure Database Settings
-Update `textutils/settings.py` if your MySQL credentials are different:
-```python
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'autism',
-        'USER': 'root',
-        'PASSWORD': 'your_password',  # Update if needed
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
-    }
-}
-```
+The application contains both Django ORM models and legacy raw-SQL references to `users` and `vfiles`. Review [MYSQL_SETUP.md](MYSQL_SETUP.md) and the actual SQL in `textutils/views.py` to confirm those legacy tables are present. Do not assume migrations create them.
 
-### 5. Setup Static Files and Uploads Directory
+## 6. Apply migrations and run checks
+
 ```powershell
-# Make sure these directories exist
-mkdir static\uploads -Force
-mkdir output_frames -Force
-mkdir dataset\training_set\Autistic -Force
-mkdir dataset\training_set\Non_Autistic -Force
-mkdir dataset\test_set\Autistic -Force
-mkdir dataset\test_set\Non_Autistic -Force
-```
-
-### 6. Run Django Migrations
-```powershell
-python manage.py makemigrations
 python manage.py migrate
+python manage.py check
+python manage.py showmigrations
 ```
 
-### 7. Create Superuser (Optional)
-```powershell
-python manage.py createsuperuser
+## 7. Configure video inference (optional)
+
+Video inference requires the trained CNN model at the path configured in `video_cnn_inference.py`:
+
+```text
+C:\ReSenseResearchData\video\processed\cnn_regularized\video_frame_cnn_regularized.h5
 ```
 
-### 8. Run the Development Server
+The trained model and research datasets are not included in the repository. Keep research data outside the Django project, preserve original files, and verify licence, consent, privacy, and institutional permissions before use. Only use data you are authorized to access.
+
+The current video workflow extracts eight evenly spaced frames at 64×64 pixels, saves JPEGs at quality 90, and performs inference on the fifth extracted frame. The model's output is experimental and not clinically validated.
+
+## 8. Run the application
+
 ```powershell
 python manage.py runserver
 ```
 
-The application will be available at: `http://127.0.0.1:8000/`
+Open http://127.0.0.1:8000/.
 
-## Application Features
+## 9. Run available checks
 
-### 1. User Registration and Login
-- Navigate to `/registration/` to create a new account
-- Login at `/login/` with your credentials
-
-### 2. Admin Access
-- Login at `/login1` with credentials: `admin` / `admin`
-
-### 3. Autism Detection
-- Answer questionnaire at `/analyze`
-- Upload video for behavioral analysis at `/find`
-
-## Troubleshooting
-
-### MySQL Connection Issues
-- Ensure MySQL server is running
-- Check credentials in `settings.py`
-- Verify the `autism` database exists
-
-### TensorFlow Issues
-If TensorFlow 2.6.2 fails to install:
 ```powershell
-pip install tensorflow==2.10.0
+python manage.py check
+python -m py_compile main.py process_video.py video_cnn_inference.py
+python manage.py test textutils
 ```
 
-### OpenCV Issues
-If opencv-python fails:
-```powershell
-pip install opencv-python-headless
-```
+The automated video test mocks the processing subprocess. It does not replace a real upload/inference test.
 
-### Port Already in Use
-```powershell
-python manage.py runserver 8080
-```
+## Current implemented workflow summary
 
-## Project Structure
-```
-├── manage.py              # Django management script
-├── main.py               # Video processing script
-├── cnn.py                # CNN model training
-├── predict.py            # Prediction script
-├── textutils/            # Django project settings
-│   ├── settings.py
-│   ├── urls.py
-│   └── views.py
-├── templates/            # HTML templates
-├── static/               # Static files
-│   └── uploads/          # Uploaded videos
-├── dataset/              # Training/test images
-├── database/             # SQL files
-└── output_frames/        # Processed frames
+- Q-CHAT-10 questionnaire screening with ten items and demographic/background fields; configured for ages 18–30 months.
+- Video upload with extension and size validation, OpenCV frame extraction, and experimental CNN inference.
+- MySQL persistence for questionnaire and video assessment results.
+- Dashboard histories display questionnaire and video results separately and do not calculate a combined score.
 
-```
+## Known limitations
 
-## Admin Credentials
-- Username: `admin`
-- Password: `admin`
+- Questionnaire and video outputs are preliminary screening support only.
+- The video CNN's historical participant-level test accuracy was 51.25%, with ROC-AUC 0.5394; this is close to chance and indicates limited discrimination.
+- The application inference workflow classifies one selected frame, while the historical experiment used participant-level aggregation of segment predictions. Do not conflate the two protocols.
+- The historical metrics have not been recalculated after the runtime preprocessing alignment commit.
+- No clinical validation or diagnostic performance is established.
 
-## Notes
-- Ensure dataset images are properly organized before training
-- The model file `autism_detection_model.h5` should be in the root directory
-- Video files must be uploaded to `static/uploads/` for processing
+_Last updated: 2 December 2026._
