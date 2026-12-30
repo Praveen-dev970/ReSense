@@ -37,7 +37,7 @@ urlpatterns = [
     path('analyze1/', views.analyze1, name='analyze1'),
     path('analyze2', views.analyze2),
     path('analyze3/', views.analyze3),
-    path('analyze4/', views.analyze4),
+    path('analyze4/', views.analyze4, name='analyze4'),
     path('video-file/<int:video_id>/', views.video_file, name='video_file'),
     path('login1', views.login1, name='login1'),
     path('output', views.output, name='output'),
