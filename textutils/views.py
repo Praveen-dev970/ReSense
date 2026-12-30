@@ -1,7 +1,8 @@
 # I have created this file - tusharpangare ©
 
 import pandas as pd   
-from django.shortcuts import render, redirect,HttpResponse
+from django.shortcuts import render, redirect, HttpResponse
+from django.http import FileResponse, Http404
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 import csv
@@ -29,7 +30,7 @@ from django.contrib.auth import (
 )
 from django.db import transaction
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import AutismScreeningResult, VideoAssessmentResult
+from .models import AutismScreeningResult, VideoAssessmentResult, VideoFile
 import json
 
 
@@ -553,64 +554,106 @@ def analyze1(request):
 
 @authenticated_required
 def analyze4(request):
-    db = MySQLdb.connect(
-        host="127.0.0.1",
-        user="root",
-        passwd="",
-        db="autism",
-        port=3307
-    )
-    c1 = db.cursor()
-    c1.execute("SELECT * FROM vfiles")
-    row = c1.fetchall()
-    return render(request, 'analyze4.html', {'data': row})
+    """
+    Show only the signed-in user's legacy video uploads.
+    Administrators may review all legacy library records.
+    """
+    videos = VideoFile.objects.select_related("uploaded_by").order_by("-uploaded_at")
+
+    if request.session.get("resense_role") != "admin":
+        videos = videos.filter(uploaded_by=request.user)
+
+    return render(request, "analyze4.html", {"data": videos})
+
+
+@authenticated_required
+def video_file(request, video_id):
+    """
+    Stream a legacy video only to its owner or an authenticated administrator.
+    This avoids exposing child media through public static URLs.
+    """
+    video = get_object_or_404(VideoFile, id=video_id)
+
+    is_admin = request.session.get("resense_role") == "admin"
+    if not is_admin and video.uploaded_by_id != request.user.id:
+        raise Http404
+
+    uploads_dir = (Path(__file__).resolve().parent.parent / "static" / "uploads").resolve()
+    filename = Path(video.vpath).name
+    if not filename or filename != video.vpath:
+        raise Http404
+
+    video_path = (uploads_dir / filename).resolve()
+    try:
+        if os.path.commonpath([str(uploads_dir), str(video_path)]) != str(uploads_dir):
+            raise Http404
+    except ValueError:
+        raise Http404
+
+    if not video_path.is_file():
+        raise Http404
+
+    content_type = {
+        ".mp4": "video/mp4",
+        ".m4v": "video/mp4",
+        ".mov": "video/quicktime",
+        ".avi": "video/x-msvideo",
+        ".mkv": "video/x-matroska",
+    }.get(video_path.suffix.lower(), "application/octet-stream")
+
+    return FileResponse(video_path.open("rb"), content_type=content_type)
 
 
 
 @admin_required
 def analyze2(request):
     if request.method == "POST":
-        f = request.FILES['fi1']
-        des = request.POST["descr"]
+        uploaded_file = request.FILES.get("fi1")
+        description = request.POST.get("descr", "").strip()
 
-        full_path = os.path.join(
-            os.getcwd(), "static", "uploads"
-        ) + os.sep
+        if uploaded_file is None:
+            return render(request, "analyze2.html", {
+                "msg": "Choose a video file before uploading."
+            })
 
-        with open(os.path.join(full_path, f.name), 'wb+') as destination:
-            for chunk in f.chunks():
-                destination.write(chunk)
+        allowed_extensions = {".mp4", ".avi", ".mov", ".mkv"}
+        safe_name = Path(uploaded_file.name).name
+        suffix = Path(safe_name).suffix.lower()
 
-        db = MySQLdb.connect(
-            host="127.0.0.1",
-            user="root",
-            passwd="",
-            db="autism",
-            port=3307
-        )
+        if suffix not in allowed_extensions:
+            return render(request, "analyze2.html", {
+                "msg": "Unsupported video format. Upload MP4, AVI, MOV or MKV."
+            })
+
+        if uploaded_file.size > 100 * 1024 * 1024:
+            return render(request, "analyze2.html", {
+                "msg": "Video exceeds the maximum upload size of 100 MB."
+            })
+
+        project_dir = Path(__file__).resolve().parent.parent
+        uploads_dir = project_dir / "static" / "uploads"
+        stored_name = "{}{}".format(uuid.uuid4().hex, suffix)
+        video_path = uploads_dir / stored_name
 
         try:
-            c1 = db.cursor()
+            uploads_dir.mkdir(parents=True, exist_ok=True)
+            with video_path.open("wb+") as destination:
+                for chunk in uploaded_file.chunks():
+                    destination.write(chunk)
 
-            c1.execute(
-                """
-                INSERT INTO vfiles (vpath, vdescr, uploaded_at)
-                VALUES (%s, %s, CURRENT_TIMESTAMP(6))
-                """,
-                [f.name, des]
+            VideoFile.objects.create(
+                vpath=stored_name,
+                vdescr=description,
+                uploaded_by=request.user,
             )
-
-            db.commit()
-
         except Exception:
-            db.rollback()
+            if video_path.exists():
+                video_path.unlink()
             raise
 
-        finally:
-            c1.close()
-            db.close()
-
-        return render(request, "analyze2.html")
+        return render(request, "analyze2.html", {
+            "msg": "Video uploaded successfully."
+        })
 
     return render(request, "analyze2.html")
 
