@@ -578,7 +578,7 @@ def video_file(request, video_id):
     if not is_admin and video.uploaded_by_id != request.user.id:
         raise Http404
 
-    uploads_dir = (Path(__file__).resolve().parent.parent / "static" / "uploads").resolve()
+    uploads_dir = (Path(settings.BASE_DIR) / "private_uploads").resolve()
     filename = Path(video.vpath).name
     if not filename or filename != video.vpath:
         raise Http404
@@ -631,7 +631,7 @@ def analyze2(request):
             })
 
         project_dir = Path(__file__).resolve().parent.parent
-        uploads_dir = project_dir / "static" / "uploads"
+        uploads_dir = Path(settings.BASE_DIR) / "private_uploads"
         stored_name = "{}{}".format(uuid.uuid4().hex, suffix)
         video_path = uploads_dir / stored_name
 
@@ -692,7 +692,7 @@ def analyze3(request):
                     raise ValueError("Invalid video filename")
 
                 uploads_dir = os.path.realpath(
-                    os.path.join(os.getcwd(), "static", "uploads")
+                    os.path.join(settings.BASE_DIR, "private_uploads")
                 )
 
                 video_path = os.path.realpath(
@@ -766,7 +766,7 @@ def output(request):
         })
 
     project_dir = Path(__file__).resolve().parent.parent
-    upload_dir = project_dir / 'static' / 'uploads'
+    upload_dir = Path(settings.BASE_DIR) / 'private_uploads' / 'staging'
     upload_path = upload_dir / f'{uuid.uuid4().hex}{suffix}'
 
     try:
