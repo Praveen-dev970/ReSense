@@ -87,23 +87,23 @@
           {% for row in data %}
           <tr>
             <td style="text-align: center; font-weight: 600; color: #64748b;">
-              {{ row.0 }}
+              {{ row.id }}
             </td>
             <td>
               <div style="width: 180px; height: 100px; border-radius: 10px; overflow: hidden; background: #0f172a; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
-                <video controls style="width: 100%; height: 100%; object-fit: cover;" id="video-{{ row.0 }}">
-                  <source src="{% static 'uploads/' %}{{ row.1 }}" type="video/mp4">
+                <video controls style="width: 100%; height: 100%; object-fit: cover;" id="video-{{ row.id }}">
+                  <source src="{% url 'video_file' row.id %}" type="video/mp4">
                   Your browser does not support HTML5 video.
                 </video>
               </div>
             </td>
             <td style="font-weight: 500; color: #1e293b;">
-              {{ row.2|default:"Activity video recording" }}
+              {{ row.vdescr|default:"Activity video recording" }}
             </td>
             <td>
               <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
                 <!-- View Button -->
-                <button type="button" class="resense-btn resense-btn-action-view" onclick="openVideoModal('{% static 'uploads/' %}{{ row.1 }}', '{{ row.2|escapejs }}')">
+                <button type="button" class="resense-btn resense-btn-action-view" onclick="openVideoModal('{% url 'video_file' row.id %}', '{{ row.vdescr|default:'Activity video recording'|escapejs }}')">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                     <circle cx="12" cy="12" r="3"></circle>
@@ -114,7 +114,7 @@
                 <!-- Delete Form & Button -->
                 <form method="POST" action="/analyze3/" style="margin: 0;" onsubmit="return confirm('Are you sure you want to permanently delete this video?');">
                   {% csrf_token %}
-                  <input type="hidden" name="video_id" value="{{ row.0 }}">
+                  <input type="hidden" name="video_id" value="{{ row.id }}">
                   <button type="submit" class="resense-btn resense-btn-action-delete">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polyline points="3 6 5 6 21 6"></polyline>

@@ -1,5 +1,6 @@
 
 import json
+import shutil
 import sys
 
 from main import extract_frames
@@ -13,6 +14,7 @@ def main():
 
     video_path = sys.argv[1]
 
+    output_dir = None
     try:
         output_dir, total_frames, frames_saved = extract_frames(
             video_path
@@ -33,6 +35,12 @@ def main():
     except Exception as exc:
         print(str(exc), file=sys.stderr)
         return 1
+
+    finally:
+        # Extracted child-media frames are temporary inference artifacts.
+        # Remove the unique per-upload directory on success and failure.
+        if output_dir is not None:
+            shutil.rmtree(output_dir, ignore_errors=True)
 
 
 if __name__ == "__main__":

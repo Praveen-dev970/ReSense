@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from textutils.models import VideoFile
 from unittest.mock import Mock
 
 class VideoUploadIntegrationTests(TestCase):
@@ -98,32 +99,55 @@ class VideoUploadIntegrationTests(TestCase):
             content_type="video/x-msvideo",
         )
 
-        response = self.client.post(
-            reverse("output"),
-            {"fi": video},
-        )
+        with tempfile.TemporaryDirectory() as storage_dir:
+            with override_settings(BASE_DIR=storage_dir):
+                response = self.client.post(
+                    reverse("output"),
+                    {"fi": video},
+                )
 
-        self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response,
+                    "experimental model inference completed successfully."
+                )
+                self.assertContains(response, "ASD")
+                self.assertContains(response, "0.7200")
+                self.assertContains(response, "not a medical diagnosis")
 
-        self.assertContains(
-            response,
-            "experimental model inference completed successfully."
-        )
-        self.assertContains(response, "ASD")
-        self.assertContains(response, "0.7200")
-        self.assertContains(response, "not a medical diagnosis")
+                mock_run.assert_called_once()
+                command = mock_run.call_args[0][0]
+                self.assertTrue(command[1].endswith("process_video.py"))
 
-        mock_run.assert_called_once()
+                staging_path = Path(command[-1])
+                self.assertFalse(
+                    staging_path.exists(),
+                    "The staging upload should be moved after successful processing."
+                )
 
-        command = mock_run.call_args[0][0]
-        self.assertTrue(command[1].endswith("process_video.py"))
+                saved_video = VideoFile.objects.get(uploaded_by=self.user)
+                self.assertEqual(saved_video.vdescr, "test_video.avi")
+                retained_path = (
+                    Path(storage_dir) / "private_uploads" / saved_video.vpath
+                )
+                self.assertTrue(retained_path.is_file())
+                self.assertEqual(
+                    retained_path.read_bytes(),
+                    b"synthetic-test-video-content",
+                )
 
-        upload_path = Path(command[-1])
+                library_response = self.client.get(reverse("analyze4"))
+                self.assertEqual(library_response.status_code, 200)
+                self.assertContains(library_response, "test_video.avi")
 
-        self.assertFalse(
-            upload_path.exists(),
-            "Temporary uploaded video should be deleted after processing."
-        )
+                playback_response = self.client.get(
+                    reverse("video_file", kwargs={"video_id": saved_video.id})
+                )
+                self.assertEqual(playback_response.status_code, 200)
+                self.assertEqual(
+                    b"".join(playback_response.streaming_content),
+                    b"synthetic-test-video-content",
+                )
 
     @patch("textutils.views.subprocess.run")
     def test_processor_failure_returns_error_message(self, mock_run):
@@ -171,6 +195,52 @@ class VideoUploadIntegrationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Video processing timed out.")
+
+
+    def test_video_library_lists_only_the_signed_in_users_files(self):
+        other_user = User.objects.create_user(
+            username="other_video_user",
+            password="test-password-456",
+        )
+        VideoFile.objects.create(
+            vpath="mine.mp4",
+            vdescr="My private video",
+            uploaded_by=self.user,
+        )
+        VideoFile.objects.create(
+            vpath="theirs.mp4",
+            vdescr="Another user's private video",
+            uploaded_by=other_user,
+        )
+        VideoFile.objects.create(
+            vpath="legacy-unowned.mp4",
+            vdescr="Legacy unowned video",
+            uploaded_by=None,
+        )
+
+        response = self.client.get(reverse("analyze4"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "My private video")
+        self.assertNotContains(response, "Another user's private video")
+        self.assertNotContains(response, "Legacy unowned video")
+
+    def test_user_cannot_stream_another_users_video(self):
+        other_user = User.objects.create_user(
+            username="other_video_owner",
+            password="test-password-789",
+        )
+        video = VideoFile.objects.create(
+            vpath="private-other-user.mp4",
+            vdescr="Private video",
+            uploaded_by=other_user,
+        )
+
+        response = self.client.get(
+            reverse("video_file", kwargs={"video_id": video.id})
+        )
+
+        self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated_user_cannot_upload(self):
         self.client.logout()
