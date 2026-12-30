@@ -4,6 +4,7 @@
 This script only processes video frames. It does not detect autism or predict
 behavior.
 """
+import shutil
 import sys
 import uuid
 from pathlib import Path
@@ -31,6 +32,7 @@ def extract_frames(video_path):
         capture.release()
         raise ValueError("OpenCV could not open the input video.")
 
+    output_dir = None
     try:
         frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
 
@@ -77,6 +79,13 @@ def extract_frames(video_path):
             frames_saved += 1
 
         return output_dir, frame_count, frames_saved
+
+    except Exception:
+        # The extractor may fail after creating the output folder but before
+        # returning its path to process_video.py. Clean partial frames here.
+        if output_dir is not None:
+            shutil.rmtree(output_dir, ignore_errors=True)
+        raise
 
     finally:
         capture.release()
