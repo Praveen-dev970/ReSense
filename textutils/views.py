@@ -660,82 +660,34 @@ def analyze2(request):
 
 @admin_required
 def analyze3(request):
-    db = MySQLdb.connect(
-        host="127.0.0.1",
-        user="root",
-        passwd="",
-        db="autism",
-        port=3307
-    )
+    if request.method == "POST":
+        video_id = request.POST.get("video_id", "")
 
-    c1 = db.cursor()
-
-    try:
-        if request.method == "POST":
-            video_id = request.POST.get("video_id")
-
-            if not video_id or not video_id.isdigit():
-                return redirect("/analyze3/")
-
-            # Find the video filename using its database ID
-            c1.execute(
-                "SELECT vpath FROM vfiles WHERE id = %s",
-                [video_id]
-            )
-            video = c1.fetchone()
-
-            if video:
-                filename = video[0]
-
-                # Prevent directory traversal
-                if filename != os.path.basename(filename):
-                    raise ValueError("Invalid video filename")
-
-                uploads_dir = os.path.realpath(
-                    os.path.join(settings.BASE_DIR, "private_uploads")
-                )
-
-                video_path = os.path.realpath(
-                    os.path.join(uploads_dir, filename)
-                )
-
-                if os.path.commonpath(
-                    [uploads_dir, video_path]
-                ) != uploads_dir:
-                    raise ValueError("Invalid video path")
-
-                # Delete the physical video file if it exists
-                if os.path.isfile(video_path):
-                    os.remove(video_path)
-
-                # Delete the corresponding database record
-                c1.execute(
-                    "DELETE FROM vfiles WHERE id = %s",
-                    [video_id]
-                )
-
-                db.commit()
-
+        if not video_id.isdigit():
             return redirect("/analyze3/")
 
-        # Display all uploaded videos
-        c1.execute("SELECT * FROM vfiles ORDER BY id DESC")
-        row = c1.fetchall()
+        video = get_object_or_404(VideoFile, id=int(video_id))
+        uploads_dir = (Path(settings.BASE_DIR) / "private_uploads").resolve()
+        filename = Path(video.vpath).name
 
-        return render(
-            request,
-            "analyze3.html",
-            {"data": row}
-        )
+        if not filename or filename != video.vpath:
+            raise Http404
 
-    except Exception:
-        db.rollback()
-        raise
+        video_path = (uploads_dir / filename).resolve()
+        try:
+            if os.path.commonpath([str(uploads_dir), str(video_path)]) != str(uploads_dir):
+                raise Http404
+        except ValueError:
+            raise Http404
 
-    finally:
-        c1.close()
-        db.close()
+        if video_path.is_file():
+            video_path.unlink()
 
+        video.delete()
+        return redirect("/analyze3/")
+
+    videos = VideoFile.objects.select_related("uploaded_by").order_by("-uploaded_at")
+    return render(request, "analyze3.html", {"data": videos})
 
 
 
