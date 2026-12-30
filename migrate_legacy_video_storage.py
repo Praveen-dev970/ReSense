@@ -39,6 +39,27 @@ def main():
     missing = 0
     conflicts = 0
 
+    if source_dir.exists():
+        for source in sorted(source_dir.iterdir()):
+            if not source.is_file():
+                continue
+
+            filename = source.name
+            destination = destination_dir / filename
+
+            if destination.exists():
+                print("CONFLICT destination already exists: {}".format(filename))
+                conflicts += 1
+                continue
+
+            if args.apply:
+                shutil.move(str(source), str(destination))
+                print("MOVED: {}".format(filename))
+            else:
+                print("WOULD MOVE: {}".format(filename))
+            moved += 1
+
+    # Report database rows whose media is missing from both locations.
     for video in VideoFile.objects.all().iterator():
         filename = Path(video.vpath).name
         if not filename or filename != video.vpath:
@@ -46,28 +67,9 @@ def main():
             conflicts += 1
             continue
 
-        source = source_dir / filename
-        destination = destination_dir / filename
-
-        if not source.is_file():
-            if destination.is_file():
-                print("OK already private: {}".format(filename))
-            else:
-                print("MISSING: {}".format(filename))
-                missing += 1
-            continue
-
-        if destination.exists():
-            print("CONFLICT destination already exists: {}".format(filename))
-            conflicts += 1
-            continue
-
-        if args.apply:
-            shutil.move(str(source), str(destination))
-            print("MOVED: {}".format(filename))
-        else:
-            print("WOULD MOVE: {}".format(filename))
-        moved += 1
+        if not (destination_dir / filename).is_file() and not (source_dir / filename).is_file():
+            print("MISSING database media: {}".format(filename))
+            missing += 1
 
     print(
         "Summary: {} {} | {} missing | {} conflicts".format(
