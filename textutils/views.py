@@ -799,16 +799,32 @@ def output(request):
                 'msg': 'The video model returned an invalid selected frame.'
             })
 
-        # Save the successful video assessment in the database
-        VideoAssessmentResult.objects.create(
-            user=request.user,
-            predicted_class=predicted_class,
-            model_score=model_score,
-            total_frames=total_frames,
-            frames_saved=frames_saved,
-            frames_processed=frames_processed,
-            selected_frame=selected_frame,
-        )
+        # Retain the original upload in private storage for the user's video library.
+        retained_name = "{}{}".format(uuid.uuid4().hex, suffix)
+        retained_path = Path(settings.BASE_DIR) / "private_uploads" / retained_name
+        os.replace(upload_path, retained_path)
+
+        try:
+            # Keep the library record and assessment result consistent.
+            with transaction.atomic():
+                VideoFile.objects.create(
+                    vpath=retained_name,
+                    vdescr=Path(uploaded_file.name).name,
+                    uploaded_by=request.user,
+                )
+                VideoAssessmentResult.objects.create(
+                    user=request.user,
+                    predicted_class=predicted_class,
+                    model_score=model_score,
+                    total_frames=total_frames,
+                    frames_saved=frames_saved,
+                    frames_processed=frames_processed,
+                    selected_frame=selected_frame,
+                )
+        except Exception:
+            if retained_path.exists():
+                retained_path.unlink()
+            raise
 
         # Display the result
         return render(request, 'find_artism.html', {
